@@ -2,6 +2,9 @@ import Link from "next/link";
 import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "@/app/login/actions";
 
+// Páginas autenticadas dependem da sessão (cookies) e são renderizadas a cada requisição.
+export const instant = false;
+
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const usuario = await exigirUsuario();
 
