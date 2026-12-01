@@ -1,10 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { enviarEmailConvite, mensagemConvite } from "@/lib/convites";
 import type { EstadoForm } from "@/components/Mensagem";
 import {
   PERFIS, STATUS_ESCOLA, TIPOS_ESCOLA, UFS, cnpjValido, emailValido, soDigitos, type Perfil,
@@ -28,22 +27,6 @@ function traduzirErro(msg: string) {
   if (msg.includes("escolas_cnpj_key")) return "Já existe uma escola com este CNPJ.";
   if (msg.toLowerCase().includes("permiss") || msg.includes("row-level security")) return "Você não tem permissão para esta ação.";
   return "Não foi possível salvar. Tente novamente.";
-}
-
-async function origem() {
-  return (await headers()).get("origin") ?? process.env.NEXT_PUBLIC_SITE_URL ?? "";
-}
-
-/** Envia o e-mail de convite do Supabase. Se a pessoa já tem conta, o convite é aceito no próximo login. */
-async function enviarEmailConvite(email: string): Promise<"enviado" | "ja_cadastrado" | "falhou"> {
-  const admin = createAdminClient();
-  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${await origem()}/auth/definir-senha`,
-  });
-  if (!error) return "enviado";
-  if (error.code === "email_exists" || error.status === 422) return "ja_cadastrado";
-  console.error("Falha ao enviar convite", error);
-  return "falhou";
 }
 
 export async function criarEscola(_: EstadoForm, f: FormData): Promise<EstadoForm> {
@@ -188,11 +171,7 @@ export async function convidar(_: EstadoForm, f: FormData): Promise<EstadoForm> 
 
   const resultado = await enviarEmailConvite(email);
   revalidatePath(`/escola/${escolaId}`);
-  if (resultado === "ja_cadastrado")
-    return { ok: `${email} já tem conta. O acesso será liberado no próximo login.` };
-  if (resultado === "falhou")
-    return { erro: "Convite registrado, mas o e-mail não pôde ser enviado. Tente reenviar mais tarde." };
-  return { ok: `Convite enviado para ${email}.` };
+  return mensagemConvite(email, resultado);
 }
 
 export async function cancelarConvite(f: FormData) {
