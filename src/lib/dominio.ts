@@ -86,3 +86,101 @@ export function formatarCnpj(v: string | null) {
 export function emailValido(v: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 }
+
+// ---------------------------------------------------------------------------
+// Etapa 3: pessoas, cursos, turmas e matrículas
+// ---------------------------------------------------------------------------
+export const TIPOS_PESSOA = {
+  aluno: { singular: "Aluno", plural: "Alunos" },
+  professor: { singular: "Professor", plural: "Professores" },
+  responsavel: { singular: "Responsável", plural: "Responsáveis" },
+} as const;
+export type TipoPessoa = keyof typeof TIPOS_PESSOA;
+
+export function tipoPessoaValido(v: string | undefined | null): v is TipoPessoa {
+  return !!v && v in TIPOS_PESSOA;
+}
+
+export const SITUACOES_MATRICULA = {
+  ativa: "Ativa",
+  trancada: "Trancada",
+  cancelada: "Cancelada",
+  concluida: "Concluída",
+} as const;
+export type SituacaoMatricula = keyof typeof SITUACOES_MATRICULA;
+
+export const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+export const DIAS_SEMANA_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+export type Pessoa = {
+  id: string;
+  escola_id: string;
+  tipo: TipoPessoa;
+  nome: string;
+  cpf: string | null;
+  nascimento: string | null;
+  email: string | null;
+  telefone: string | null;
+  endereco: string | null;
+  observacoes: string | null;
+  usuario_id: string | null;
+  ativo: boolean;
+};
+
+export type Curso = {
+  id: string;
+  escola_id: string;
+  nome: string;
+  nivel: string | null;
+  carga_horaria: number | null;
+  descricao: string | null;
+  ativo: boolean;
+};
+
+export type Turma = {
+  id: string;
+  escola_id: string;
+  unidade_id: string;
+  curso_id: string;
+  professor_id: string | null;
+  nome: string;
+  periodo_letivo: string | null;
+  data_inicio: string | null;
+  data_fim: string | null;
+  vagas: number | null;
+  ativa: boolean;
+};
+
+export type Horario = { id: string; turma_id: string; dia_semana: number; inicio: string; fim: string };
+
+/** Valida CPF pelos dígitos verificadores. */
+export function cpfValido(valor: string) {
+  const c = soDigitos(valor);
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const dv = (n: number) => {
+    const soma = c.slice(0, n).split("").reduce((s, d, i) => s + Number(d) * (n + 1 - i), 0);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
+}
+
+export function formatarCpf(v: string | null) {
+  const c = soDigitos(v);
+  if (c.length !== 11) return v ?? "";
+  return c.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+}
+
+/** "2026-03-01" -> "01/03/2026" sem problemas de fuso. */
+export function formatarData(v: string | null) {
+  if (!v) return "";
+  const [a, m, d] = v.slice(0, 10).split("-");
+  return `${d}/${m}/${a}`;
+}
+
+export function formatarHorarios(hs: Pick<Horario, "dia_semana" | "inicio" | "fim">[]) {
+  return [...hs]
+    .sort((a, b) => a.dia_semana - b.dia_semana || a.inicio.localeCompare(b.inicio))
+    .map((h) => `${DIAS_SEMANA_CURTO[h.dia_semana]} ${h.inicio.slice(0, 5)}–${h.fim.slice(0, 5)}`)
+    .join(" · ");
+}

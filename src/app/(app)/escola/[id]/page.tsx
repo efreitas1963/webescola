@@ -44,10 +44,14 @@ export default async function PaginaEscola({ params, searchParams }: PageProps<"
       : Promise.resolve({ data: [] as Convite[] }),
   ]);
 
+  const { data: minhasFichas } = gestao
+    ? { data: [] as { id: string; tipo: string }[] }
+    : await supabase.from("pessoas").select("id, tipo").eq("escola_id", id).eq("usuario_id", usuario.id);
+
   // Quem cada um pode convidar: o administrador convida diretores; o diretor convida a equipe.
   const perfisConvite: Perfil[] = admin
     ? ["diretor", "secretaria", "professor"]
-    : diretor ? ["secretaria", "professor"] : [];
+    : diretor ? ["secretaria", "professor"] : gestao ? ["professor"] : [];
 
   return (
     <div className="space-y-6">
@@ -73,6 +77,23 @@ export default async function PaginaEscola({ params, searchParams }: PageProps<"
           <p className="text-sm text-slate-500">{TIPOS_ESCOLA[escola.tipo]} · {STATUS_ESCOLA[escola.status]}</p>
         </div>
       </div>
+
+      {!gestao && (
+        <section className="cartao space-y-3">
+          <h2 className="text-lg font-semibold">Minha área</h2>
+          <p className="text-sm text-slate-600">
+            Você acessa como {meusPerfis.map((p) => PERFIS[p].toLowerCase()).join(", ")}.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/escola/${id}/turmas`} className="botao">Ver minhas turmas</Link>
+            {(minhasFichas ?? []).map((f) => (
+              <Link key={f.id} href={`/escola/${id}/pessoas/${f.id}`} className="botao-secundario">
+                {f.tipo === "responsavel" ? "Meus dependentes" : "Meus dados"}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {admin && (
         <section className="cartao flex flex-wrap items-center gap-3">
